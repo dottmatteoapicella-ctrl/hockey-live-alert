@@ -6,6 +6,7 @@ from hockey_strategy import reserve
 from hockey_engine import cycle
 from hockey_delivery import deliver_h2
 from hockey_telegram import Telegram
+from hockey_odds import del_odds_coverage
 from hockey_odds_budget import reserve_odds
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -71,6 +72,7 @@ def main():
             batch=payload.get("matches") if isinstance(payload,dict) else None
             if isinstance(batch,list):
                 odds=batch
+                print("HOCKEY_DEL_ODDS", json.dumps(del_odds_coverage(odds, now)))
             print("HOCKEY_ODDS_HTTP",200,"rows",len(odds))
         except urllib.error.HTTPError as e:
             if e.code in (401,403,429):
