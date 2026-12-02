@@ -1,6 +1,9 @@
 name: Hockey Shadow Monitor
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '4,19,34,49 1-7 * * *'
+      timezone: Europe/Rome
 permissions:
   contents: write
 concurrency:
@@ -23,6 +26,7 @@ jobs:
       - run: python hockey_monitor.py
         env:
           BIGBALLS_API_KEY: ${{ secrets.BIGBALLS_API_KEY }}
+          HOCKEY_REFRESH_ODDS: ${{ github.event_name == 'schedule' && '0' || '1' }}
           MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

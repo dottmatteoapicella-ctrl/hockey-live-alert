@@ -62,7 +62,7 @@ def main():
         print("HOCKEY_PERIOD_EVIDENCE",json.dumps(evidence)[:2000])
     odds=[]
     odds_key=os.getenv("MOVIODDS_API_KEY")
-    if odds_key and reserve_odds(state,now):
+    if odds_key and os.getenv("HOCKEY_REFRESH_ODDS", "1") == "1" and reserve_odds(state,now):
         save(path,secret,state)
         try:
             req=urllib.request.Request("https://moviodds.com/odds?sport=ice_hockey",headers={"X-API-Key":odds_key,"Accept":"application/json"})
