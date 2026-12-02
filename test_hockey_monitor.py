@@ -18,6 +18,7 @@ class HockeyMonitorTest(unittest.TestCase):
 
         state = {}
         urls = []
+        output = io.StringIO()
 
         def response(request, **_):
             urls.append(request.full_url)
@@ -28,21 +29,23 @@ class HockeyMonitorTest(unittest.TestCase):
             patch.object(hockey_monitor, "load", return_value=state),
             patch.object(hockey_monitor, "save"),
             patch.object(hockey_monitor.urllib.request, "build_opener") as build_opener,
-            redirect_stdout(io.StringIO()),
+            redirect_stdout(output),
         ):
             build_opener.return_value.open.side_effect = response
             hockey_monitor.main()
 
-        return urls, state
+        return urls, state, output.getvalue()
 
     def test_overnight_run_reuses_cached_odds_without_spending_moviodds_budget(self):
-        urls, state = self.run_monitor("0")
+        urls, state, output = self.run_monitor("0")
         self.assertEqual(len(urls), 2)
         self.assertTrue(all(url.startswith("https://api.bigballsdata.com/") for url in urls))
         self.assertNotIn("odds_budget", state)
+        self.assertNotIn("HOCKEY_DEL_ODDS", output)
 
     def test_manual_run_can_still_refresh_odds(self):
-        urls, state = self.run_monitor(None)
+        urls, state, output = self.run_monitor(None)
         self.assertEqual(len(urls), 3)
         self.assertTrue(urls[-1].startswith("https://moviodds.com/"))
         self.assertEqual(state["odds_budget"]["daily"], 1)
+        self.assertIn('HOCKEY_DEL_ODDS {"rows": 0, "valid_prematch_fixtures": 0}', output)

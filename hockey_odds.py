@@ -1,4 +1,4 @@
-"""Only unambiguous two-way NHL Game/To Win prematch quotes."""
+"""Validate two-way Game/To Win prematch quotes."""
 import math
 import re
 from datetime import datetime, timezone, timedelta
@@ -160,10 +160,13 @@ def name(value):
     normalized=re.sub(r"[^a-z0-9]","",value.casefold()) if isinstance(value,str) else ""
     return next((team for team,aliases in ALIASES.items() if normalized in aliases),normalized)
 
-def prematch(row,now):
+DEL_LEAGUES = frozenset({"del", "germany del", "germany eishockey liga"})
+
+
+def prematch(row,now,*,leagues=("nhl",)):
     if not isinstance(row,dict):
         return None
-    if row.get("in_play") is not False or row.get("stale") is True or str(row.get("league","")).strip().casefold()!="nhl":
+    if row.get("in_play") is not False or row.get("stale") is True or str(row.get("league","")).strip().casefold() not in leagues:
         return None
     start,poll=stamp(row.get("kickoff_utc")),stamp(row.get("polled_at"))
     teams=[name(row.get(k)) for k in ("home","away")]
@@ -184,6 +187,20 @@ def prematch(row,now):
     if len(prices)!=2 or prices[teams[0]]==prices[teams[1]]:
         return None
     return dict(teams=teams,prices=prices,start=start.isoformat(),captured=now.isoformat())
+
+
+def del_odds_coverage(odds, now):
+    rows = [
+        row for row in odds
+        if isinstance(row, dict) and str(row.get("league", "")).strip().casefold() in DEL_LEAGUES
+    ]
+    fixtures = set()
+    for row in rows:
+        record = prematch(row, now, leagues=DEL_LEAGUES)
+        if record:
+            fixtures.add((tuple(sorted(record["teams"])), record["start"]))
+    return {"rows": len(rows), "valid_prematch_fixtures": len(fixtures)}
+
 
 def favorite_diagnostic(row,records):
     teams=[name(row.get(k)) for k in ("home","away")]
