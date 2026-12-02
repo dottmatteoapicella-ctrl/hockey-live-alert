@@ -1,0 +1,48 @@
+import io
+import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
+
+import hockey_monitor
+
+
+class HockeyMonitorTest(unittest.TestCase):
+    def run_monitor(self, refresh_odds):
+        env = {
+            "HOCKEY_STATE_SECRET": "offline-test",
+            "BIGBALLS_API_KEY": "offline-test",
+            "MOVIODDS_API_KEY": "offline-test",
+        }
+        if refresh_odds is not None:
+            env["HOCKEY_REFRESH_ODDS"] = refresh_odds
+
+        state = {}
+        urls = []
+
+        def response(request, **_):
+            urls.append(request.full_url)
+            return io.BytesIO(b'{"data":[],"matches":[]}')
+
+        with (
+            patch.dict("os.environ", env, clear=True),
+            patch.object(hockey_monitor, "load", return_value=state),
+            patch.object(hockey_monitor, "save"),
+            patch.object(hockey_monitor.urllib.request, "build_opener") as build_opener,
+            redirect_stdout(io.StringIO()),
+        ):
+            build_opener.return_value.open.side_effect = response
+            hockey_monitor.main()
+
+        return urls, state
+
+    def test_scheduled_run_reuses_cached_odds_without_spending_moviodds_budget(self):
+        urls, state = self.run_monitor("0")
+        self.assertEqual(len(urls), 2)
+        self.assertTrue(all(url.startswith("https://api.bigballsdata.com/") for url in urls))
+        self.assertNotIn("odds_budget", state)
+
+    def test_manual_run_can_still_refresh_odds(self):
+        urls, state = self.run_monitor(None)
+        self.assertEqual(len(urls), 3)
+        self.assertTrue(urls[-1].startswith("https://moviodds.com/"))
+        self.assertEqual(state["odds_budget"]["daily"], 1)
