@@ -35,7 +35,7 @@ class HockeyMonitorTest(unittest.TestCase):
 
         return urls, state
 
-    def test_scheduled_run_reuses_cached_odds_without_spending_moviodds_budget(self):
+    def test_overnight_run_reuses_cached_odds_without_spending_moviodds_budget(self):
         urls, state = self.run_monitor("0")
         self.assertEqual(len(urls), 2)
         self.assertTrue(all(url.startswith("https://api.bigballsdata.com/") for url in urls))
