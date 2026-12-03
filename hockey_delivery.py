@@ -1,6 +1,6 @@
 """H2 delivery for verified favorites; no provider calls."""
 from hockey_odds import favorite,name
-from hockey_strategy import pair
+from hockey_strategy import H2_MIN_DEFICIT, pair
 from hockey_tracking import register,settle
 
 def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=False):
@@ -22,7 +22,7 @@ def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=F
         alerts=state.setdefault("alerts",{})
         if row.get("status")=="live":
             fav=favorite(row,records)
-            if fav is None or total[1-fav[0]]-total[fav[0]]<2 or key in alerts:
+            if fav is None or total[1-fav[0]]-total[fav[0]] < H2_MIN_DEFICIT or key in alerts:
                 continue
             idx,prices=fav
             register(state,mid,"hockey2",idx,teams,prices[idx])

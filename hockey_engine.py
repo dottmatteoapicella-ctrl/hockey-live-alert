@@ -2,7 +2,7 @@
 from hockey_feed import decode
 from hockey_odds import prematch, favorite_diagnostic, stamp, name
 from hockey_tracking import statistics
-from hockey_strategy import pair
+from hockey_strategy import H2_MIN_DEFICIT, pair
 from datetime import timedelta
 
 def cycle(state, matches, odds, now):
@@ -45,7 +45,7 @@ def cycle(state, matches, odds, now):
             evidence.append(dict(teams=[name(row.get(k)) for k in ("home","away")],kickoff=str(row.get("kickoff_utc"))[:40],reason=reason))
         if pair(total) and row.get("id") is not None:
             report["total_scores"]+=1
-            if fav is not None and total[1-fav[0]]-total[fav[0]]>=2:
+            if fav is not None and total[1-fav[0]]-total[fav[0]] >= H2_MIN_DEFICIT:
                 report["h2_candidates"]+=1
         decoded=decode(row)
         if not decoded:
