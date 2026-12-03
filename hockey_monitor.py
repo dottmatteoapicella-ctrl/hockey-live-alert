@@ -8,10 +8,34 @@ from hockey_delivery import deliver_h2
 from hockey_telegram import Telegram
 from hockey_odds import del_odds_coverage
 from hockey_odds_budget import reserve_odds
+from hockey_nhl import observe_period_strategies, scoreboard_dates
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
+
+def monitor_periods(state, rows, now):
+    games = []
+    for day in scoreboard_dates(rows, state.get("nhl_period_shadow", {}), now):
+        url = f"https://api-web.nhle.com/v1/score/{day}"
+        try:
+            request = urllib.request.Request(url, headers={"Accept": "application/json"})
+            with urllib.request.build_opener(NoRedirect()).open(request, timeout=10) as response:
+                data = json.load(response)
+        except urllib.error.HTTPError as error:
+            print("HOCKEY_NHL_HTTP", day, error.code)
+            continue
+        except (OSError, ValueError):
+            print("HOCKEY_NHL_UNAVAILABLE", day)
+            continue
+        batch = data.get("games") if isinstance(data, dict) else None
+        if isinstance(batch, list):
+            games.extend(game for game in batch if isinstance(game, dict) and game.get("gameDate") == day)
+            print("HOCKEY_NHL_HTTP", day, 200, "games", len(batch))
+        else:
+            print("HOCKEY_NHL_INVALID", day)
+    print("HOCKEY_PERIOD_SHADOW", json.dumps(observe_period_strategies(state, games, now)))
+
 
 def main():
     now=datetime.now(timezone.utc)
@@ -86,6 +110,7 @@ def main():
     token,chat=os.getenv("TELEGRAM_BOT_TOKEN"),os.getenv("TELEGRAM_CHAT_ID")
     if token and chat:
         deliver_h2(state,rows,Telegram(token,chat),lambda:save(path,secret,state),enabled=True,final_winner_verified=False)
+    monitor_periods(state, rows, now)
     from hockey_tracking import statistics
     report["statistics"]=statistics(state)
     print("HOCKEY_REPORT",json.dumps(report))
