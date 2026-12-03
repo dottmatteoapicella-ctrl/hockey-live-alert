@@ -2,9 +2,11 @@ import unittest
 from hockey_strategy import signals,outcome,reserve
 class HockeyTests(unittest.TestCase):
     def test_signals(self):
-        self.assertEqual(signals([(0,1)],(0,0),0),["hockey1"])
+        self.assertEqual(signals([(0,1)],(0,0),0),["hockey1","hockey2"])
+        self.assertEqual(signals([], (0,1),0),["hockey2"])
+        self.assertEqual(signals([], (1,1),0),[])
         self.assertEqual(signals([], (0,2),0),["hockey2"])
-        self.assertEqual(signals([(0,1),(1,1)],(0,0),0),["hockey3"])
+        self.assertEqual(signals([(0,1),(1,1)],(0,0),0),["hockey2","hockey3"])
         self.assertEqual(signals([(0,0)],(0,0)),["hockey4"])
         self.assertEqual(signals([(0,1),(1,0)],(0,0)),["hockey5"])
         self.assertEqual(signals([(0,0)],(1,0)),[])

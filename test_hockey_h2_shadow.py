@@ -12,5 +12,7 @@ class H2ShadowTest(unittest.TestCase):
         self.assertEqual(report["h2_candidates"],1)
         self.assertEqual(report["alerts"],0)
         row["score"]["away"]=1
-        self.assertEqual(cycle(state,[row],[],now)["cycle"]["h2_candidates"],0)
+        self.assertEqual(cycle(state,[row],[],now)["cycle"]["h2_candidates"],1)
         self.assertEqual(cycle({},[row],[],now)["cycle"]["h2_candidates"],0)
+        row["score"]["away"]=0
+        self.assertEqual(cycle(state,[row],[],now)["cycle"]["h2_candidates"],0)

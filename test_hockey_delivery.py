@@ -5,11 +5,14 @@ from hockey_delivery import deliver_h2
 class DeliveryTest(unittest.TestCase):
     def test_delivery(self):
         state={"prematch":{"x":{"teams":["home","away"],"prices":{"home":1.5,"away":2.5},"start":"2026-11-27T20:00:00+00:00","captured":"2026-11-27T19:00:00+00:00"}}}
-        row={"id":1,"status":"live","home":"Home","away":"Away","kickoff_utc":"2026-11-27T20:00:00+00:00","score":{"home":0,"away":2}}
+        row={"id":1,"status":"live","home":"Home","away":"Away","kickoff_utc":"2026-11-27T20:00:00+00:00","score":{"home":0,"away":0}}
         tg=Mock()
         tg.send.return_value=12
         tg.edit.return_value=True
         persist=Mock()
+        deliver_h2(state,[row],tg,persist,True)
+        tg.send.assert_not_called()
+        row["score"]["away"]=1
         deliver_h2(state,[row],tg,persist)
         tg.send.assert_not_called()
         deliver_h2(state,[row,row],tg,persist,True)
