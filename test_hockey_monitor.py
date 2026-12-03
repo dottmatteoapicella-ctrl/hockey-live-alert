@@ -1,9 +1,12 @@
 import io
+import json
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import hockey_monitor
+from test_hockey_nhl import game
 
 
 class HockeyMonitorTest(unittest.TestCase):
@@ -49,3 +52,16 @@ class HockeyMonitorTest(unittest.TestCase):
         self.assertTrue(urls[-1].startswith("https://moviodds.com/"))
         self.assertEqual(state["odds_budget"]["daily"], 1)
         self.assertIn('HOCKEY_DEL_ODDS {"rows": 0, "valid_prematch_fixtures": 0}', output)
+
+    def test_period_monitor_uses_one_public_request_for_one_game_date(self):
+        state = {}
+        rows = [{"status": "live", "kickoff_utc": "2026-12-03T02:37:00Z"}]
+        now = datetime(2026, 12, 3, 3, tzinfo=timezone.utc)
+        with patch.object(hockey_monitor.urllib.request, "build_opener") as opener:
+            fetch = opener.return_value.open
+            fetch.return_value = io.BytesIO(json.dumps({"games": [game(2)]}).encode())
+            hockey_monitor.monitor_periods(state, rows, now)
+        fetch.assert_called_once()
+        request = fetch.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api-web.nhle.com/v1/score/2026-12-02")
+        self.assertIn("2026020447:hockey4", state["nhl_period_shadow"])
