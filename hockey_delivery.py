@@ -1,4 +1,6 @@
 """H2 delivery for verified favorites; no provider calls."""
+from datetime import datetime, timezone
+
 from hockey_odds import favorite,name
 from hockey_strategy import H2_MIN_DEFICIT, pair
 from hockey_tracking import register,settle
@@ -37,7 +39,8 @@ def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=F
             if channel is not None and r.get("message_id"):
                 message_id = channel.send(r["text"])
                 if type(message_id) is int and message_id > 0:
-                    r.update(channel_chat_id=channel.chat, channel_message_id=message_id)
+                    r.update(channel_chat_id=channel.chat, channel_message_id=message_id,
+                             channel_sent_at=datetime.now(timezone.utc).isoformat())
                     persist()
                     print("Invio canale Telegram hockey confermato")
                 else:
