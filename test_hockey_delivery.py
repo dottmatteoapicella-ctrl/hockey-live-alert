@@ -9,17 +9,23 @@ class DeliveryTest(unittest.TestCase):
         tg=Mock()
         tg.send.return_value=12
         tg.edit.return_value=True
+        channel=Mock(chat="hockey-channel")
+        channel.send.return_value=25
+        channel.edit.return_value=True
         persist=Mock()
         deliver_h2(state,[row],tg,persist,True)
         tg.send.assert_not_called()
         row["score"]["away"]=1
         deliver_h2(state,[row],tg,persist)
         tg.send.assert_not_called()
-        deliver_h2(state,[row,row],tg,persist,True)
+        deliver_h2(state,[row,row],tg,persist,True,channel=channel)
         tg.send.assert_called_once()
+        channel.send.assert_called_once_with(tg.send.call_args.args[0])
         row.update(status="finished",score={"home":3,"away":2})
-        deliver_h2(state,[row],tg,persist,True)
+        deliver_h2(state,[row],tg,persist,True,channel=channel)
         tg.edit.assert_not_called()
-        deliver_h2(state,[row,row],tg,persist,True,True)
+        channel.edit.assert_not_called()
+        deliver_h2(state,[row,row],tg,persist,True,True,channel=channel)
         tg.edit.assert_called_once()
+        channel.edit.assert_called_once_with(25,tg.edit.call_args.args[1])
         self.assertTrue(state["alerts"]["1:hockey2"]["result"])

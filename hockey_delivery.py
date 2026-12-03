@@ -3,7 +3,7 @@ from hockey_odds import favorite,name
 from hockey_strategy import H2_MIN_DEFICIT, pair
 from hockey_tracking import register,settle
 
-def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=False):
+def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=False,channel=None):
     if not enabled:
         return
     records=state.get("prematch",{}).values()
@@ -34,12 +34,27 @@ def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=F
             if type(message) is int and message>0:
                 r["message_id"]=message
             persist()
+            if channel is not None and r.get("message_id"):
+                message_id = channel.send(r["text"])
+                if type(message_id) is int and message_id > 0:
+                    r.update(channel_chat_id=channel.chat, channel_message_id=message_id)
+                    persist()
+                    print("Invio canale Telegram hockey confermato")
+                else:
+                    print("Invio canale Telegram hockey non confermato")
         elif row.get("status")=="finished" and final_winner_verified and total[0]!=total[1]:
             r=alerts.get(key)
             if not r or r.get("teams")!=teams or not r.get("message_id"):
                 continue
             settle(state,mid,teams,[],0 if total[0]>total[1] else 1)
             persist()
-            if type(r.get("result")) is bool and not r.get("edited"):
-                r["edited"]=telegram.edit(r["message_id"],r["text"]+"\nEsito: "+("VINCENTE" if r["result"] else "PERDENTE"))
+            if type(r.get("result")) is not bool:
+                continue
+            body = r["text"]+"\nEsito: "+("VINCENTE" if r["result"] else "PERDENTE")
+            if not r.get("edited"):
+                r["edited"]=telegram.edit(r["message_id"],body)
+                persist()
+            if (channel is not None and r.get("channel_chat_id") == channel.chat
+                    and r.get("channel_message_id") and not r.get("channel_edited")):
+                r["channel_edited"] = channel.edit(r["channel_message_id"], body)
                 persist()
