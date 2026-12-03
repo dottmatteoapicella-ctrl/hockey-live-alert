@@ -109,7 +109,10 @@ def main():
     report=cycle(state,rows,odds,now)
     token,chat=os.getenv("TELEGRAM_BOT_TOKEN"),os.getenv("TELEGRAM_CHAT_ID")
     if token and chat:
-        deliver_h2(state,rows,Telegram(token,chat),lambda:save(path,secret,state),enabled=True,final_winner_verified=False)
+        channel_id = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
+        channel = Telegram(token, channel_id) if channel_id and channel_id != chat.strip() else None
+        deliver_h2(state,rows,Telegram(token,chat),lambda:save(path,secret,state),
+                   enabled=True,final_winner_verified=False,channel=channel)
     monitor_periods(state, rows, now)
     from hockey_tracking import statistics
     report["statistics"]=statistics(state)
