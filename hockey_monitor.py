@@ -7,6 +7,7 @@ from hockey_engine import cycle
 from hockey_delivery import deliver_h2, deliver_h2_variants
 from hockey_telegram import Telegram
 from hockey_odds import del_odds_coverage
+from hockey_europe import observe as observe_europe
 from hockey_odds_budget import reserve_odds
 from hockey_nhl import observe_h2_variants, observe_period_strategies, scoreboard_dates
 
@@ -97,13 +98,14 @@ def main():
     if odds_key and os.getenv("HOCKEY_REFRESH_ODDS", "1") == "1" and reserve_odds(state,now):
         save(path,secret,state)
         try:
-            req=urllib.request.Request("https://moviodds.com/odds?sport=ice_hockey",headers={"X-API-Key":odds_key,"Accept":"application/json"})
+            req=urllib.request.Request("https://moviodds.com/odds?sport=ice_hockey&stats=1",headers={"X-API-Key":odds_key,"Accept":"application/json"})
             with urllib.request.build_opener(NoRedirect()).open(req,timeout=25) as response:
                 payload=json.load(response)
             batch=payload.get("matches") if isinstance(payload,dict) else None
             if isinstance(batch,list):
                 odds=batch
                 print("HOCKEY_DEL_ODDS", json.dumps(del_odds_coverage(odds, now)))
+                print("HOCKEY_EUROPE", json.dumps(observe_europe(state, odds, now), sort_keys=True))
             print("HOCKEY_ODDS_HTTP",200,"rows",len(odds))
         except urllib.error.HTTPError as e:
             if e.code in (401,403,429):
