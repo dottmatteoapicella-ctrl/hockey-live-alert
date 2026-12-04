@@ -1,5 +1,9 @@
 name: Hockey Shadow Monitor
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hockey-monitor.yml'
   workflow_dispatch:
     inputs:
       overnight:
@@ -28,6 +32,7 @@ jobs:
       - run: python hockey_monitor.py
         env:
           BIGBALLS_API_KEY: ${{ secrets.BIGBALLS_API_KEY }}
+          HOCKEY_DEPLOY_REFRESH: ${{ github.event_name == 'push' && '1' || '0' }}
           HOCKEY_REFRESH_ODDS: ${{ inputs.overnight && '0' || '1' }}
           MOVIODDS_API_KEY: ${{ secrets.MOVIODDS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

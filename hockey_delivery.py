@@ -70,20 +70,27 @@ def h2_variants_text(record):
     labels = {True: "✅ Sì", False: "❌ No", None: "⏳ In attesa"}
     tie = record["hockey2a"]
     win = record["hockey2b"]
-    tie_label = "⚪ Non verificabile" if tie is None and win is not None else labels[tie]
+    closed = record.get("closed", False)
+    tie_label = "⚪ Non verificabile" if tie is None and (closed or win is not None) else labels[tie]
+    win_label = "⚪ Non verificabile" if win is None and closed else labels[win]
     return "\n".join((
-        "🏒 H2A / H2B · NHL",
+        f"🏒 H2A / H2B · {record.get('league', 'NHL')}",
         f"{home} – {away} · {a}–{b} al segnale",
         f"Favorita {record['teams'][record['favorite']]} · Quota pre-match {record['prematch']:.2f}",
         f"Periodo {record['period']} · {minutes:02d}:{seconds:02d} alla fine del periodo",
         "",
         f"H2A · Pareggio nei regolamentari · {tie_label}",
-        f"H2B · Vittoria finale · {labels[win]}",
+        f"H2B · Vittoria finale · {win_label}",
     ))
 
 
-def deliver_h2_variants(state, new_keys, target, persist):
-    records = state.get("nhl_h2_shadow", {})
+def h2_results(record):
+    return ["unverified" if record.get("closed") and record[key] is None else record[key]
+            for key in ("hockey2a", "hockey2b")]
+
+
+def deliver_h2_variants(state, new_keys, target, persist, *, state_key="nhl_h2_shadow"):
+    records = state.get(state_key, {})
     sent = edited = unconfirmed = 0
     for key in sorted(new_keys):
         record = records[key]
@@ -95,7 +102,7 @@ def deliver_h2_variants(state, new_keys, target, persist):
         persist()
         message_id = target.send(h2_variants_text(record))
         if type(message_id) is int and message_id > 0:
-            delivery.update(message_id=message_id, results=[record["hockey2a"], record["hockey2b"]])
+            delivery.update(message_id=message_id, results=h2_results(record))
             persist()
             sent += 1
         else:
@@ -103,7 +110,7 @@ def deliver_h2_variants(state, new_keys, target, persist):
 
     for record in records.values():
         delivery = record.get("telegram", {})
-        results = [record["hockey2a"], record["hockey2b"]]
+        results = h2_results(record)
         if (delivery.get("chat_id") != target.chat or not delivery.get("message_id")
                 or delivery.get("results") == results):
             continue
@@ -111,4 +118,4 @@ def deliver_h2_variants(state, new_keys, target, persist):
             delivery["results"] = results
             persist()
             edited += 1
-    print(f"HOCKEY_H2_VARIANTS_TELEGRAM sent={sent} edited={edited} unconfirmed={unconfirmed}")
+    print(f"HOCKEY_H2_VARIANTS_TELEGRAM sent={sent} edited={edited} unconfirmed={unconfirmed} scope={state_key}")

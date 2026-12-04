@@ -7,7 +7,8 @@ from hockey_engine import cycle
 from hockey_delivery import deliver_h2, deliver_h2_variants
 from hockey_telegram import Telegram
 from hockey_odds import del_odds_coverage
-from hockey_europe import observe as observe_europe
+from hockey_europe import MAX_LIVE_AGE, observe as observe_europe, pending_results, settle as settle_europe
+from hockey_odds import stamp
 from hockey_odds_budget import reserve_odds
 from hockey_nhl import observe_h2_variants, observe_period_strategies, scoreboard_dates
 
@@ -94,8 +95,9 @@ def main():
         evidence={k:row[k] for k in ("status","round","period","current_period","period_number","clock","score","linescore") if k in row}
         print("HOCKEY_PERIOD_EVIDENCE",json.dumps(evidence)[:2000])
     odds=[]
+    previous_europe = set(state.get("europe_h2", {}))
     odds_key=os.getenv("MOVIODDS_API_KEY")
-    if odds_key and os.getenv("HOCKEY_REFRESH_ODDS", "1") == "1" and reserve_odds(state,now):
+    if odds_key and os.getenv("HOCKEY_REFRESH_ODDS", "1") == "1" and reserve_odds(state, now, activation=os.getenv("HOCKEY_DEPLOY_REFRESH") == "1"):
         save(path,secret,state)
         try:
             req=urllib.request.Request("https://moviodds.com/odds?sport=ice_hockey&stats=1",headers={"X-API-Key":odds_key,"Accept":"application/json"})
@@ -105,7 +107,7 @@ def main():
             if isinstance(batch,list):
                 odds=batch
                 print("HOCKEY_DEL_ODDS", json.dumps(del_odds_coverage(odds, now)))
-                print("HOCKEY_EUROPE", json.dumps(observe_europe(state, odds, now), sort_keys=True))
+                print("HOCKEY_EUROPE", json.dumps(observe_europe(state, odds, datetime.now(timezone.utc)), sort_keys=True))
             print("HOCKEY_ODDS_HTTP",200,"rows",len(odds))
         except urllib.error.HTTPError as e:
             if e.code in (401,403,429):
@@ -114,6 +116,27 @@ def main():
         except (OSError,ValueError):
             print("HOCKEY_ODDS unavailable")
         save(path,secret,state)
+    europe_records = state.get("europe_h2", {})
+    results_due = pending_results(europe_records, now)
+    if odds_key and results_due and os.getenv("HOCKEY_REFRESH_ODDS", "1") == "1" and reserve_odds(state, now, results=True):
+        save(path, secret, state)
+        try:
+            request = urllib.request.Request(
+                "https://moviodds.com/results?sport=ice_hockey",
+                headers={"X-API-Key": odds_key, "Accept": "application/json"},
+            )
+            with urllib.request.build_opener(NoRedirect()).open(request, timeout=25) as response:
+                payload = json.load(response)
+            results = payload.get("results") if isinstance(payload, dict) else None
+            if isinstance(results, list):
+                settle_europe(europe_records, results, datetime.now(timezone.utc))
+                print("HOCKEY_EUROPE_RESULTS rows", len(results))
+        except urllib.error.HTTPError as error:
+            if error.code in (401, 403, 429):
+                state["odds_budget"]["blocked"] = True
+            print("HOCKEY_EUROPE_RESULTS HTTP", error.code)
+        except (OSError, ValueError):
+            print("HOCKEY_EUROPE_RESULTS unavailable")
     print("HOCKEY_ODDS_BUDGET",json.dumps(state.get("odds_budget",{})))
     report=cycle(state,rows,odds,now)
     token,chat=os.getenv("TELEGRAM_BOT_TOKEN"),os.getenv("TELEGRAM_CHAT_ID")
@@ -127,6 +150,15 @@ def main():
     if telegram:
         deliver_h2(state,rows,telegram,persist,
                    enabled=True,final_winner_verified=False,channel=channel)
+    europe_target = channel or (telegram if channel_id and channel_id == (chat or "").strip() else None)
+    if europe_target:
+        sent_at = datetime.now(timezone.utc)
+        fresh_europe = {
+            key for key in europe_records.keys() - previous_europe
+            if sent_at - stamp(europe_records[key]["observed_at"]) <= MAX_LIVE_AGE
+            and not europe_records[key].get("closed")
+        }
+        deliver_h2_variants(state, fresh_europe, europe_target, persist, state_key="europe_h2")
     new_variants = monitor_periods(state, rows, now)
     if channel or telegram:
         deliver_h2_variants(state, new_variants, channel or telegram, persist)
