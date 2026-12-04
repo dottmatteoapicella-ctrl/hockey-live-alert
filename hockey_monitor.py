@@ -8,7 +8,7 @@ from hockey_delivery import deliver_h2
 from hockey_telegram import Telegram
 from hockey_odds import del_odds_coverage
 from hockey_odds_budget import reserve_odds
-from hockey_nhl import observe_period_strategies, scoreboard_dates
+from hockey_nhl import observe_h2_variants, observe_period_strategies, scoreboard_dates
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
@@ -16,7 +16,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def monitor_periods(state, rows, now):
     games = []
-    for day in scoreboard_dates(rows, state.get("nhl_period_shadow", {}), now):
+    comeback_dates = [
+        record["date"] for record in state.get("nhl_h2_shadow", {}).values()
+        if record["hockey2a"] is None or record["hockey2b"] is None
+    ]
+    for day in scoreboard_dates(rows, state.get("nhl_period_shadow", {}), now, comeback_dates):
         url = f"https://api-web.nhle.com/v1/score/{day}"
         try:
             request = urllib.request.Request(url, headers={"Accept": "application/json"})
@@ -35,6 +39,7 @@ def monitor_periods(state, rows, now):
         else:
             print("HOCKEY_NHL_INVALID", day)
     print("HOCKEY_PERIOD_SHADOW", json.dumps(observe_period_strategies(state, games, now)))
+    print("HOCKEY_H2_VARIANTS", json.dumps(observe_h2_variants(state, games, now)))
 
 
 def main():
