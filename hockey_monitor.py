@@ -4,7 +4,7 @@ from pathlib import Path
 from hockey_state import load,save
 from hockey_strategy import reserve
 from hockey_engine import cycle
-from hockey_delivery import deliver_h2
+from hockey_delivery import deliver_h2, deliver_h2_variants
 from hockey_telegram import Telegram
 from hockey_odds import del_odds_coverage
 from hockey_odds_budget import reserve_odds
@@ -39,7 +39,9 @@ def monitor_periods(state, rows, now):
         else:
             print("HOCKEY_NHL_INVALID", day)
     print("HOCKEY_PERIOD_SHADOW", json.dumps(observe_period_strategies(state, games, now)))
+    previous = set(state.get("nhl_h2_shadow", {}))
     print("HOCKEY_H2_VARIANTS", json.dumps(observe_h2_variants(state, games, now)))
+    return state["nhl_h2_shadow"].keys() - previous
 
 
 def main():
@@ -113,12 +115,19 @@ def main():
     print("HOCKEY_ODDS_BUDGET",json.dumps(state.get("odds_budget",{})))
     report=cycle(state,rows,odds,now)
     token,chat=os.getenv("TELEGRAM_BOT_TOKEN"),os.getenv("TELEGRAM_CHAT_ID")
-    if token and chat:
-        channel_id = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
-        channel = Telegram(token, channel_id) if channel_id and channel_id != chat.strip() else None
-        deliver_h2(state,rows,Telegram(token,chat),lambda:save(path,secret,state),
+    channel_id = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
+    telegram = Telegram(token, chat) if token and chat else None
+    channel = Telegram(token, channel_id) if token and channel_id and channel_id != (chat or "").strip() else None
+
+    def persist():
+        save(path, secret, state)
+
+    if telegram:
+        deliver_h2(state,rows,telegram,persist,
                    enabled=True,final_winner_verified=False,channel=channel)
-    monitor_periods(state, rows, now)
+    new_variants = monitor_periods(state, rows, now)
+    if channel or telegram:
+        deliver_h2_variants(state, new_variants, channel or telegram, persist)
     from hockey_tracking import statistics
     report["statistics"]=statistics(state)
     print("HOCKEY_REPORT",json.dumps(report))
