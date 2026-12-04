@@ -46,6 +46,20 @@ def monitor_periods(state, rows, now):
     return state["nhl_h2_shadow"].keys() - previous
 
 
+def open_moviodds(opener, request, kind, timeout=25):
+    """Record the HTTP outcome without logging request URLs or headers."""
+    status = "transport"
+    try:
+        response = opener.open(request, timeout=timeout)
+        status = response.status
+        return response
+    except urllib.error.HTTPError as error:
+        status = error.code
+        raise
+    finally:
+        print("MOVIODDS_USAGE", datetime.now(timezone.utc).isoformat(), kind, status, flush=True)
+
+
 def main():
     now=datetime.now(timezone.utc)
     path=Path("hockey_state.enc")
@@ -101,7 +115,7 @@ def main():
         save(path,secret,state)
         try:
             req=urllib.request.Request("https://moviodds.com/odds?sport=ice_hockey&stats=1",headers={"X-API-Key":odds_key,"Accept":"application/json"})
-            with urllib.request.build_opener(NoRedirect()).open(req,timeout=25) as response:
+            with open_moviodds(urllib.request.build_opener(NoRedirect()), req, "odds") as response:
                 payload=json.load(response)
             batch=payload.get("matches") if isinstance(payload,dict) else None
             if isinstance(batch,list):
@@ -125,7 +139,7 @@ def main():
                 "https://moviodds.com/results?sport=ice_hockey",
                 headers={"X-API-Key": odds_key, "Accept": "application/json"},
             )
-            with urllib.request.build_opener(NoRedirect()).open(request, timeout=25) as response:
+            with open_moviodds(urllib.request.build_opener(NoRedirect()), request, "results") as response:
                 payload = json.load(response)
             results = payload.get("results") if isinstance(payload, dict) else None
             if isinstance(results, list):

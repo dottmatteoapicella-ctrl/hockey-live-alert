@@ -25,7 +25,9 @@ class HockeyMonitorTest(unittest.TestCase):
 
         def response(request, **_):
             urls.append(request.full_url)
-            return io.BytesIO(b'{"data":[],"matches":[]}')
+            response = io.BytesIO(b'{"data":[],"matches":[]}')
+            response.status = 200
+            return response
 
         with (
             patch.dict("os.environ", env, clear=True),
