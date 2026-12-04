@@ -12,6 +12,15 @@ class Telegram:
         try:
             with urllib.request.urlopen(req,timeout=20) as res:
                 result=json.load(res)
+        except urllib.error.HTTPError as error:
+            if method == "editMessageText" and error.code == 400:
+                try:
+                    response = json.load(error)
+                    if isinstance(response, dict) and "message is not modified" in str(response.get("description", "")).lower():
+                        return {}
+                except (OSError, ValueError):
+                    pass
+            return None
         except (OSError,ValueError):
             return None
         return result.get("result") if isinstance(result,dict) and result.get("ok") is True else None

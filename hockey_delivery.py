@@ -61,3 +61,54 @@ def deliver_h2(state,rows,telegram,persist,enabled=False,final_winner_verified=F
                     and r.get("channel_message_id") and not r.get("channel_edited")):
                 r["channel_edited"] = channel.edit(r["channel_message_id"], body)
                 persist()
+
+
+def h2_variants_text(record):
+    a, b = record["score"]
+    home, away = record["teams"]
+    minutes, seconds = divmod(record["seconds_remaining"], 60)
+    labels = {True: "✅ Sì", False: "❌ No", None: "⏳ In attesa"}
+    tie = record["hockey2a"]
+    win = record["hockey2b"]
+    tie_label = "⚪ Non verificabile" if tie is None and win is not None else labels[tie]
+    return "\n".join((
+        "🏒 H2A / H2B · NHL",
+        f"{home} – {away} · {a}–{b} al segnale",
+        f"Favorita {record['teams'][record['favorite']]} · Quota pre-match {record['prematch']:.2f}",
+        f"Periodo {record['period']} · {minutes:02d}:{seconds:02d} alla fine del periodo",
+        "",
+        f"H2A · Pareggio nei regolamentari · {tie_label}",
+        f"H2B · Vittoria finale · {labels[win]}",
+    ))
+
+
+def deliver_h2_variants(state, new_keys, target, persist):
+    records = state.get("nhl_h2_shadow", {})
+    sent = edited = unconfirmed = 0
+    for key in sorted(new_keys):
+        record = records[key]
+        if "telegram" in record:
+            continue
+        # Reserve the delivery so an ambiguous timeout cannot produce a duplicate.
+        delivery = {"chat_id": target.chat}
+        record["telegram"] = delivery
+        persist()
+        message_id = target.send(h2_variants_text(record))
+        if type(message_id) is int and message_id > 0:
+            delivery.update(message_id=message_id, results=[record["hockey2a"], record["hockey2b"]])
+            persist()
+            sent += 1
+        else:
+            unconfirmed += 1
+
+    for record in records.values():
+        delivery = record.get("telegram", {})
+        results = [record["hockey2a"], record["hockey2b"]]
+        if (delivery.get("chat_id") != target.chat or not delivery.get("message_id")
+                or delivery.get("results") == results):
+            continue
+        if target.edit(delivery["message_id"], h2_variants_text(record)):
+            delivery["results"] = results
+            persist()
+            edited += 1
+    print(f"HOCKEY_H2_VARIANTS_TELEGRAM sent={sent} edited={edited} unconfirmed={unconfirmed}")
