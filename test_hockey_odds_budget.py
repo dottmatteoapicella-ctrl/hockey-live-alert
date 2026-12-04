@@ -14,3 +14,15 @@ class BudgetTest(unittest.TestCase):
         self.assertTrue(reserve_odds(s,datetime(2026,12,1,tzinfo=timezone.utc)))
         s["odds_budget"]["blocked"]=True
         self.assertFalse(reserve_odds(s,datetime(2026,12,2,tzinfo=timezone.utc)))
+
+    def test_european_results_and_activation_share_limits(self):
+        state = {}
+        now = datetime(2026, 12, 4, 17, tzinfo=timezone.utc)
+        self.assertTrue(reserve_odds(state, now))
+        self.assertTrue(reserve_odds(state, now, activation=True))
+        self.assertFalse(reserve_odds(state, now, activation=True))
+        self.assertTrue(reserve_odds(state, now, results=True))
+        self.assertFalse(reserve_odds(state, now, results=True))
+        self.assertTrue(reserve_odds(state, now + timedelta(hours=2), results=True))
+        self.assertFalse(reserve_odds(state, now + timedelta(hours=4), results=True))
+        self.assertEqual(state["odds_budget"]["daily"], 4)
