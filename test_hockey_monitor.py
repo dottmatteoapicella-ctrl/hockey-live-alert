@@ -45,11 +45,13 @@ class HockeyMonitorTest(unittest.TestCase):
         self.assertTrue(all(url.startswith("https://api.bigballsdata.com/") for url in urls))
         self.assertNotIn("odds_budget", state)
         self.assertNotIn("HOCKEY_DEL_ODDS", output)
+        self.assertNotIn("HOCKEY_EUROPE", output)
 
     def test_manual_run_can_still_refresh_odds(self):
         urls, state, output = self.run_monitor(None)
         self.assertEqual(len(urls), 3)
-        self.assertTrue(urls[-1].startswith("https://moviodds.com/"))
+        self.assertEqual(urls[-1], "https://moviodds.com/odds?sport=ice_hockey&stats=1")
+        self.assertIn("HOCKEY_EUROPE", output)
         self.assertEqual(state["odds_budget"]["daily"], 1)
         self.assertIn('HOCKEY_DEL_ODDS {"rows": 0, "valid_prematch_fixtures": 0}', output)
 
